@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  firstName    String
+  lastName     String
+  phone        String
+  altPhone     String?
+  address      String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  sellerProfile Seller?
+  products      Product[]
+  orders        Order[]        @relation("OrderBuyer")
+  sales         Order[]        @relation("OrderSeller")
+  likes         Like[]
+  reviewsGiven  Review[]       @relation("ReviewAuthor")
+  reviewsGot    Review[]       @relation("ReviewTarget")
+  notifications Notification[]
+  sessions      Session[]
+}
+
+model Seller {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cardEnc   String
+  cardLast4 String
+  createdAt DateTime @default(now())
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  sellerId    String
+  seller      User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  title       String
+  price       Int
+  description String   @default("")
+  category    String
+  region      String
+  sizes       String[] @default([])
+  colors      String[] @default([])
+  status      String   @default("draft")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  media      Media[]
+  views      ProductView[]
+  likes      Like[]
+  orderItems OrderItem[]
+
+  @@index([status, category])
+  @@index([sellerId])
+}
+
+model Media {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  type      String
+  position  Int     @default(0)
+}
+
+model ProductView {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sessionId String
+  createdAt DateTime @default(now())
+
+  @@unique([productId, sessionId])
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([productId, userId])
+}
+
+model Order {
+  id        String      @id @default(cuid())
+  buyerId   String
+  buyer     User        @relation("OrderBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId  String
+  seller    User        @relation("OrderSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  status    String      @default("new")
+  total     Int
+  createdAt DateTime    @default(now())
+  items     OrderItem[]
+
+  @@index([buyerId])
+  @@index([sellerId])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  title     String
+  price     Int
+  size      String?
+  color     String?
+  region    String
+  image     String?
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  sellerId  String
+  seller    User     @relation("ReviewTarget", fields: [sellerId], references: [id], onDelete: Cascade)
+  buyerId   String
+  buyer     User     @relation("ReviewAuthor", fields: [buyerId], references: [id], onDelete: Cascade)
+  rating    Int
+  text      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([sellerId, buyerId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  text      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}

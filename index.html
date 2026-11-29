@@ -49,7 +49,11 @@ footer{text-align:center;color:var(--g);padding:24px;font-size:13px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:12px}
 .chip{white-space:nowrap;padding:7px 14px;border-radius:18px;background:#fff;border:2px solid var(--pb);cursor:pointer;font-size:13px;font-weight:600}
 .chip.a{background:var(--p);color:#fff;border-color:var(--p)}
-.meta{color:var(--g);font-size:12px;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap}
+.meta{color:var(--t);font-size:15px;font-weight:700;margin-top:6px;display:flex;gap:12px;flex-wrap:wrap}
+.st{color:#f5a623;letter-spacing:1px}
+.stats{display:flex;gap:12px;margin:14px 0;flex-wrap:wrap}
+.stats div{background:var(--pb);border-radius:14px;padding:10px 22px;font-size:26px;font-weight:800;color:var(--p);text-align:center}
+.stats small{display:block;font-size:12px;color:var(--g);font-weight:600}
 .opt{display:flex;gap:6px;flex-wrap:wrap}
 .opt label{display:inline-flex;align-items:center;gap:4px;margin:0;padding:6px 12px;border:2px solid var(--pb);border-radius:16px;cursor:pointer;color:var(--t)}
 .opt input{width:auto}
@@ -79,13 +83,16 @@ const CATS = ['Geyim','Ayaqqabı','Çanta və aksesuar','Kosmetika','Elektronika
 const SIZES = ['XS','S','M','L','XL','XXL','3XL'];
 const REGIONS = ['Bakı','Sumqayıt','Gəncə','Mingəçevir','Şəki','Lənkəran','Naxçıvan','Quba','Qəbələ','Şirvan','Şamaxı','Xaçmaz','Zaqatala','Digər'];
 cart = cart.map(x => typeof x === 'string' ? { pid: x } : x);
-let catF = '';
+let catF = '', reviews = load('xb_reviews', []);
+const rating = sid => { const r = reviews.filter(x => x.sellerId === sid); return { n: r.length, avg: r.length ? r.reduce((a, x) => a + x.star, 0) / r.length : 0 } };
+const stars = n => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
+const revList = a => a.length ? a.map(r => `<div class="row"><span><span class="st">${stars(r.star)}</span> <b>${esc(r.ad)}</b><br>${esc(r.metn)}</span><span class="tag">${r.tarix}</span></div>`).join('') : '<p style="color:var(--g)">Hələ rəy yoxdur</p>';
 const optTxt = o => { const a = [o.olcu && 'Ölçü: ' + o.olcu, o.renk && 'Rəng: ' + o.renk].filter(Boolean); return a.length ? `<br><small>${esc(a.join(' · '))}</small>` : '' };
 const pick = () => ({ olcu: (document.querySelector('input[name=olcu]:checked') || {}).value, renk: (document.querySelector('input[name=renk]:checked') || {}).value });
 const cur = () => users.find(u => u.id === me);
 const money = n => (+n).toFixed(2) + ' ₼';
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 3200) }
-function persist() { save('xb_users', users); save('xb_products', products); save('xb_orders', orders); save('xb_cart', cart); save('xb_me', me) }
+function persist() { save('xb_users', users); save('xb_products', products); save('xb_orders', orders); save('xb_cart', cart); save('xb_reviews', reviews); save('xb_me', me) }
 
 function nav() {
   const u = cur();
@@ -133,15 +140,16 @@ const views = {
     const p = products.find(x => x.id === id); if (!p) return '<div class="box">Məhsul tapılmadı</div>';
     viewIt(p);
     const s = users.find(u => u.id === p.sellerId), others = products.filter(x => x.sellerId === p.sellerId && x.id !== p.id && x.aktiv);
-    const liked = (p.beyeni || []).includes(me);
+    const liked = (p.beyeni || []).includes(me), rt = rating(p.sellerId);
     const opts = (k, lb, arr) => arr && arr.length ? `<label>${lb}</label><div class="opt">${arr.map((v, i) => `<label><input type="radio" name="${k}" value="${esc(v)}" ${i ? '' : 'checked'}> ${esc(v)}</label>`).join('')}</div>` : '';
     return `<div class="box prod"><div><div id="big">${mediaTag(p.media[0], 'main-m')}</div>
       <div class="thumbs">${p.media.map((m, i) => mediaTag(m, '', `onclick="big(${i},'${p.id}')"`)).join('')}</div></div>
       <div><h2>${esc(p.ad)}</h2><div class="price" style="font-size:28px">${money(p.qiymet)}</div>
-      <div class="meta"><span class="tag">${esc(p.kat || 'Digər')}</span><span>📍 ${esc(p.bolge || '—')}</span><span>👁 ${p.baxis || 0} baxış</span><span>❤ ${(p.beyeni || []).length} bəyənmə</span></div>
+      <div class="meta" style="font-size:14px;font-weight:400"><span class="tag">${esc(p.kat || 'Digər')}</span><span>📍 ${esc(p.bolge || '—')}</span></div>
+      <div class="stats"><div>👁 ${p.baxis || 0}<small>baxış</small></div><div>❤ ${(p.beyeni || []).length}<small>bəyənmə</small></div></div>
       <p style="margin:14px 0;white-space:pre-wrap">${esc(p.tesvir)}</p>
       ${opts('olcu', 'Ölçü', p.olcu)}${opts('renk', 'Rəng', p.renk)}
-      <p style="color:var(--g);margin:14px 0">Satıcı: <b>${esc(s ? s.ad + ' ' + s.soyad : '—')}</b></p>
+      <a href="#/shop/${p.sellerId}" class="box" style="display:block;margin:14px 0;padding:12px">Satıcı: <b>${esc(s ? s.ad + ' ' + s.soyad : '—')}</b><br><span class="st">${stars(rt.avg)}</span> ${rt.n ? rt.avg.toFixed(1) : ''} (${rt.n} rəy) — <span style="color:var(--p)">rəylərə bax / rəy yaz →</span></a>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="buy('${p.id}')">⚡ Al</button>
       <button class="btn o" onclick="addCart('${p.id}')">🛒 Səbətə əlavə et</button>
       <button class="btn o" onclick="like('${p.id}')">${liked ? '❤' : '🤍'} Bəyən</button></div></div></div>
@@ -153,6 +161,17 @@ const views = {
     return `<h2>Səbət</h2><div class="box">${items.length ? items.map(x => `<div class="row"><span>${esc(x.p.ad)}${optTxt(x.c)}</span><b class="price">${money(x.p.qiymet)}</b>
       <button class="btn o s" onclick="rmCart(${x.i})">Sil</button></div>`).join('') +
       `<div class="row"><b>Cəmi:</b><b class="price">${money(sum)}</b></div><button class="btn" onclick="checkout()">Sifariş et</button>` : 'Səbət boşdur'}</div>`;
+  },
+  shop(id) {
+    const s = users.find(u => u.id === id); if (!s || !s.satici) return '<div class="box">Satıcı tapılmadı</div>';
+    const rs = reviews.filter(x => x.sellerId === id).reverse(), rt = rating(id), ps = products.filter(p => p.sellerId === id && p.aktiv);
+    const can = me && me !== id && orders.some(o => o.buyerId === me && o.sellerId === id);
+    const mineR = reviews.find(x => x.sellerId === id && x.userId === me) || {};
+    const form = can ? `<form onsubmit="addReview(event,'${id}')"><label>Qiymətiniz</label><select name="star">${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${mineR.star === n ? 'selected' : ''}>${'★'.repeat(n)} (${n})</option>`).join('')}</select>
+      <label>Rəyiniz</label><textarea name="metn" rows="3" required>${esc(mineR.metn)}</textarea><br><button class="btn s">Rəy göndər</button></form><hr style="border:0;border-top:1px solid var(--pb);margin:14px 0">`
+      : `<p style="color:var(--g);margin-bottom:10px">${me ? (me === id ? '' : 'Rəy yazmaq üçün bu satıcıdan sifariş etməlisiniz.') : 'Rəy yazmaq üçün daxil olun.'}</p>`;
+    return `<div class="box"><h2>🌸 ${esc(s.ad)} ${esc(s.soyad)}</h2><div style="font-size:24px"><span class="st">${stars(rt.avg)}</span> <b>${rt.n ? rt.avg.toFixed(1) : '—'}</b> <small style="font-size:14px;color:var(--g)">(${rt.n} rəy)</small></div></div>
+      <h2>Rəylər</h2><div class="box">${form}${revList(rs)}</div><h2>Satıcının məhsulları</h2>${ps.length ? `<div class="grid">${ps.map(card).join('')}</div>` : '<div class="box">Məhsul yoxdur</div>'}`;
   },
   orders() {
     const mine = orders.filter(o => o.buyerId === me).reverse();
@@ -182,7 +201,7 @@ const views = {
   seller() {
     const u = cur(); if (!u.satici) return `<div class="box">Əvvəlcə <a href="#/become" style="color:var(--p)">satıcı olun</a>.</div>`;
     const mine = products.filter(p => p.sellerId === u.id), ords = orders.filter(o => o.sellerId === u.id);
-    const tabs = [['products', 'Məhsullarım'], ['add', editing ? 'Redaktə' : 'Yeni məhsul'], ['orders', 'Sifarişlər (' + ords.length + ')'], ['balance', 'Balans']];
+    const tabs = [['products', 'Məhsullarım'], ['add', editing ? 'Redaktə' : 'Yeni məhsul'], ['orders', 'Sifarişlər (' + ords.length + ')'], ['reviews', 'Rəylər (' + reviews.filter(x => x.sellerId === u.id).length + ')'], ['balance', 'Balans']];
     let body = '';
     if (tabS === 'products') body = mine.length ? mine.map(p => `<div class="row"><span><b>${esc(p.ad)}</b> — ${money(p.qiymet)} ${p.aktiv ? '<span class="tag g">Satışda</span>' : '<span class="tag">Qaralama</span>'}
       <br><small>${esc(p.kat || '')} · 📍 ${esc(p.bolge || '—')} · 👁 ${p.baxis || 0} baxış · ❤ ${(p.beyeni || []).length} bəyənmə</small></span>
@@ -198,6 +217,7 @@ const views = {
       <label>Şəkil / video (maks. ${MAXM})</label><input type="file" accept="image/*,video/*" multiple onchange="pickMedia(this)">
       <div class="previews" id="prev"></div><br><button class="btn">Yadda saxla</button></form>`; }
     if (tabS === 'orders') body = ords.length ? ords.map(o => `<div class="row"><span><b>${esc(o.ad)}</b> — ${money(o.qiymet)}${optTxt(o)}<br><small>Alıcı: ${esc(o.alici)} · 📞 ${esc(o.tel)}<br>📍 ${esc(o.unvan)}</small></span><span class="tag">${o.tarix}</span></div>`).join('') : 'Sifariş yoxdur';
+    if (tabS === 'reviews') { const rt = rating(u.id); body = `<div style="font-size:24px"><span class="st">${stars(rt.avg)}</span> <b>${rt.n ? rt.avg.toFixed(1) : '—'}</b> <small style="font-size:14px;color:var(--g)">(${rt.n} rəy)</small></div><br>${revList(reviews.filter(x => x.sellerId === u.id).reverse())}`; }
     if (tabS === 'balance') body = `<p>Balans (8% komissiya çıxılıb):</p><div class="price" style="font-size:30px">${money(u.balans)}</div>
       <form onsubmit="withdraw(event)"><label>Kart nömrəsi</label><input name="kart" required inputmode="numeric" pattern="[0-9 ]{16,19}" placeholder="0000 0000 0000 0000">
       <label>Məbləğ (₼)</label><input name="mebleg" type="number" step="0.01" min="1" max="${u.balans}" required><br><br><button class="btn">Karta çıxar</button></form>`;
@@ -209,14 +229,29 @@ function mediaTag(m, cls = '', extra = '') {
   return m.t === 'v' ? `<video class="${cls}" ${extra} src="${m.src}" ${cls ? 'controls' : 'muted'}></video>` : `<img class="${cls}" ${extra} src="${m.src}">`;
 }
 function card(p) {
-  const m = p.media[0], im = m && m.t === 'i' ? `style="background-image:url('${m.src}')"` : '';
+  const m = p.media[0], im = m && m.t === 'i' ? `style="background-image:url('${m.src}')"` : '', rt = rating(p.sellerId);
   return `<div class="card" onclick="location.hash='#/product/${p.id}'"><div class="im" ${im}>${im ? '' : (m ? '🎬' : '🌸')}</div>
     <div class="in"><span class="tag">${esc(p.kat || 'Digər')}</span><div style="margin-top:4px">${esc(p.ad)}</div><div class="price">${money(p.qiymet)}</div>
-    <div class="meta"><span>📍 ${esc(p.bolge || '—')}</span><span>👁 ${p.baxis || 0}</span><span>❤ ${(p.beyeni || []).length}</span></div></div></div>`;
+    <div class="meta"><span>👁 ${p.baxis || 0}</span><span>❤ ${(p.beyeni || []).length}</span>${rt.n ? `<span class="st">★ ${rt.avg.toFixed(1)}</span>` : ''}</div>
+    <div class="meta" style="font-weight:400;font-size:13px;color:var(--g)"><span>📍 ${esc(p.bolge || '—')}</span></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn s" onclick="event.stopPropagation();quick('${p.id}',1)">⚡ Al</button>
+    <button class="btn o s" onclick="event.stopPropagation();quick('${p.id}',0)">🛒 Səbətə əlavə et</button></div></div></div>`;
 }
 function big(i, id) { const p = products.find(x => x.id === id); $('#big').innerHTML = mediaTag(p.media[i], 'main-m') }
 
 /* ---------- Actions ---------- */
+function quick(id, now) {
+  const p = products.find(x => x.id === id);
+  if ((p.olcu && p.olcu.length) || (p.renk && p.renk.length)) { toast('Ölçü/rəng seçmək üçün məhsul səhifəsi açılır'); location.hash = '#/product/' + id; return }
+  now ? buy(id, {}) : addCart(id, {});
+}
+function addReview(e, sid) {
+  e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), u = cur();
+  const d = { star: +f.star, metn: f.metn, ad: u.ad + ' ' + u.soyad.charAt(0) + '.', tarix: new Date().toLocaleDateString('az') };
+  const old = reviews.find(r => r.sellerId === sid && r.userId === me);
+  old ? Object.assign(old, d) : reviews.push({ id: uid(), sellerId: sid, userId: me, ...d });
+  persist(); toast('Rəyiniz əlavə olundu ⭐'); render();
+}
 function setCat(c) { catF = c; render() }
 function geyimBox() { const k = $('#kat'), g = $('#gb'); if (k && g) g.style.display = k.value === 'Geyim' ? 'block' : 'none' }
 function viewIt(p) { try { const k = 'xb_v_' + p.id; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, 1); p.baxis = (p.baxis || 0) + 1; save('xb_products', products) } catch { } }
@@ -224,8 +259,8 @@ function like(id) {
   if (!need()) return; const p = products.find(x => x.id === id); p.beyeni = p.beyeni || [];
   const i = p.beyeni.indexOf(me); i < 0 ? p.beyeni.push(me) : p.beyeni.splice(i, 1); persist(); render();
 }
-function addCart(id) {
-  const c = { pid: id, ...pick() };
+function addCart(id, o) {
+  const c = { pid: id, ...(o || pick()) };
   if (!cart.some(x => x.pid === id && x.olcu === c.olcu && x.renk === c.renk)) cart.push(c);
   persist(); nav(); toast('Səbətə əlavə olundu 🛒');
 }
@@ -243,10 +278,10 @@ function placeOrder(items) {
   });
   persist(); return n;
 }
-function buy(id) {
+function buy(id, o) {
   if (!need()) return;
   if (!confirm('Bu məhsulu almaq istəyirsiniz?')) return;
-  if (placeOrder([{ pid: id, ...pick() }])) { toast('Sifarişiniz qəbul edildi! 🎉'); location.hash = '#/orders' }
+  if (placeOrder([{ pid: id, ...(o || pick()) }])) { toast('Sifarişiniz qəbul edildi! 🎉'); location.hash = '#/orders' }
 }
 function checkout() { if (placeOrder(cart)) { cart = []; persist(); toast('Sifarişiniz qəbul edildi! 🎉'); location.hash = '#/orders' } }
 /* Email göndərmək üçün serverə ehtiyac var (bax: aşağıdakı qeyd). Burada yalnız simulyasiya. */

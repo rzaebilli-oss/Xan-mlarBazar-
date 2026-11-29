@@ -67,11 +67,11 @@ footer{text-align:center;color:var(--g);padding:24px;font-size:13px}
   <nav id="nav"></nav>
 </div></header>
 <main id="app"></main>
-<footer>© XanımlarBazarı — Satıcılara 92%, platformaya 8% komissiya</footer>
+<footer><a href="#/about" style="color:var(--p);font-weight:700">Sayt haqqında</a> · © XanımlarBazarı — Komissiya yoxdur — alıcı pulu birbaşa satıcıya köçürür</footer>
 <div id="toast"></div>
 
 <script>
-const COM = 0.08, MAXM = 30;
+const MAXM = 30;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
@@ -83,7 +83,8 @@ const CATS = ['Geyim','Ayaqqabı','Çanta və aksesuar','Kosmetika','Elektronika
 const SIZES = ['XS','S','M','L','XL','XXL','3XL'];
 const REGIONS = ['Bakı','Sumqayıt','Gəncə','Mingəçevir','Şəki','Lənkəran','Naxçıvan','Quba','Qəbələ','Şirvan','Şamaxı','Xaçmaz','Zaqatala','Digər'];
 cart = cart.map(x => typeof x === 'string' ? { pid: x } : x);
-let catF = '', reviews = load('xb_reviews', []);
+let catF = '', reviews = load('xb_reviews', []), notifs = load('xb_notifs', []);
+const STAT = ['Yeni', 'Əlaqə saxlanıldı', 'Ödəniş alındı', 'Ləğv edildi'];
 const rating = sid => { const r = reviews.filter(x => x.sellerId === sid); return { n: r.length, avg: r.length ? r.reduce((a, x) => a + x.star, 0) / r.length : 0 } };
 const stars = n => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
 const revList = a => a.length ? a.map(r => `<div class="row"><span><span class="st">${stars(r.star)}</span> <b>${esc(r.ad)}</b><br>${esc(r.metn)}</span><span class="tag">${r.tarix}</span></div>`).join('') : '<p style="color:var(--g)">Hələ rəy yoxdur</p>';
@@ -91,14 +92,14 @@ const optTxt = o => { const a = [o.olcu && 'Ölçü: ' + o.olcu, o.renk && 'Rən
 const pick = () => ({ olcu: (document.querySelector('input[name=olcu]:checked') || {}).value, renk: (document.querySelector('input[name=renk]:checked') || {}).value });
 const cur = () => users.find(u => u.id === me);
 const money = n => (+n).toFixed(2) + ' ₼';
-function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 3200) }
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 6500) }
 function persist() { save('xb_users', users); save('xb_products', products); save('xb_orders', orders); save('xb_cart', cart); save('xb_reviews', reviews); save('xb_me', me) }
 
 function nav() {
-  const u = cur();
-  $('#nav').innerHTML = `<a class="btn o s" href="#/cart">🛒 Səbət (${cart.length})</a>` + (u
+  const u = cur(), un = u ? notifs.filter(n => n.userId === u.id && !n.oxunub).length : 0;
+  $('#nav').innerHTML = `<a class="btn o s" href="#/about">ℹ️ Sayt haqqında</a><a class="btn o s" href="#/cart">🛒 Səbət (${cart.length})</a>` + (u
     ? `${u.satici ? '<a class="btn s" href="#/seller">Satıcı paneli</a>' : '<a class="btn s" href="#/become">Satıcı ol</a>'}
-       <a class="btn o s" href="#/orders">📦 Sifarişlərim</a><a class="btn o s" href="#/account">👤 ${esc(u.ad)}</a><button class="btn o s" onclick="logout()">Çıxış</button>`
+       <a class="btn o s" href="#/orders">📦 Sifarişlərim</a><a class="btn o s" href="#/notifs">🔔${un ? ' (' + un + ')' : ''}</a><a class="btn o s" href="#/account">👤 ${esc(u.ad)}</a><button class="btn o s" onclick="logout()">Çıxış</button>`
     : `<a class="btn o s" href="#/login">Giriş</a><a class="btn s" href="#/register">Qeydiyyat</a>`);
 }
 function logout() { me = null; persist(); location.hash = '#/'; render() }
@@ -109,7 +110,7 @@ function register(e) {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
   if (users.some(u => u.email === f.email.toLowerCase())) return toast('Bu email artıq qeydiyyatdadır');
-  const u = { id: uid(), ad: f.ad, soyad: f.soyad, tel: f.tel, unvan: f.unvan, email: f.email.toLowerCase(), sifre: f.sifre, satici: false, balans: 0, cixarilan: [] };
+  const u = { id: uid(), ad: f.ad, soyad: f.soyad, tel: f.tel, unvan: f.unvan, email: f.email.toLowerCase(), sifre: f.sifre, satici: false, kart: '' };
   users.push(u); me = u.id; persist(); toast('Xoş gəldiniz! 🌸'); location.hash = '#/';
 }
 function login(e) {
@@ -121,9 +122,10 @@ function login(e) {
 }
 function becomeSeller(e) {
   e.preventDefault();
-  const f = Object.fromEntries(new FormData(e.target)), u = cur();
+  const f = Object.fromEntries(new FormData(e.target)), u = cur(), k = (f.kart || '').replace(/\s/g, '');
   if (f.email.toLowerCase() !== u.email || f.sifre !== u.sifre) return toast('Email və ya şifrə uyğun gəlmir');
-  u.satici = true; persist(); toast('Artıq satıcısınız! 🎉'); location.hash = '#/seller';
+  if (!/^\d{16}$/.test(k)) return toast('Kart nömrəsi 16 rəqəm olmalıdır');
+  u.satici = true; u.kart = k; persist(); toast('Artıq satıcısınız! 🎉'); location.hash = '#/seller';
 }
 
 /* ---------- Views ---------- */
@@ -162,6 +164,22 @@ const views = {
       <button class="btn o s" onclick="rmCart(${x.i})">Sil</button></div>`).join('') +
       `<div class="row"><b>Cəmi:</b><b class="price">${money(sum)}</b></div><button class="btn" onclick="checkout()">Sifariş et</button>` : 'Səbət boşdur'}</div>`;
   },
+  about() {
+    return `<h2>Sayt haqqında</h2><div class="box"><p>🌸 <b>XanımlarBazarı</b> — xanımların hər kateqoriyada məhsul paylaşıb sata biləcəyi bazardır. Saytda ödəniş qəbul edilmir və <b>heç kimdən komissiya tutulmur</b>.</p><br>
+      <h3 style="color:var(--p);margin-bottom:8px">Sifariş necə işləyir?</h3>
+      <ol style="line-height:1.9;padding-left:20px">
+      <li>Alıcı bəyəndiyi məhsulu seçir və pul ödəmədən sifariş verir.</li>
+      <li>Alıcıya bildiriş gedir: sifariş verildi və <b>sifarişin tam dəqiqləşdirilməsi üçün satıcı tezliklə sizinlə əlaqə saxlayacaq</b>.</li>
+      <li>Satıcıya "yeni sifarişiniz var" bildirişi gedir.</li>
+      <li>Satıcı saytda sifarişin detallarına baxır və alıcının <b>ünvanını</b> və <b>telefon nömrəsini</b> görür.</li>
+      <li>Satıcı alıcıya zəng edərək sifarişi dəqiqləşdirir və pulun öz kartına köçürülməsini xahiş edir.</li>
+      <li>Satıcılar qeydiyyat zamanı pulun köçürüləcəyi kartın 16 rəqəmli nömrəsini daxil edirlər.</li></ol></div>`;
+  },
+  notifs() {
+    const mine = notifs.filter(n => n.userId === me).reverse();
+    setTimeout(() => { let ch = false; notifs.forEach(n => { if (n.userId === me && !n.oxunub) { n.oxunub = true; ch = true } }); if (ch) { save('xb_notifs', notifs); nav() } }, 400);
+    return `<h2>Bildirişlər</h2><div class="box">${mine.length ? mine.map(n => `<div class="row"><span>${esc(n.metn)}</span><span class="tag">${n.tarix}</span></div>`).join('') : 'Bildiriş yoxdur'}</div>`;
+  },
   shop(id) {
     const s = users.find(u => u.id === id); if (!s || !s.satici) return '<div class="box">Satıcı tapılmadı</div>';
     const rs = reviews.filter(x => x.sellerId === id).reverse(), rt = rating(id), ps = products.filter(p => p.sellerId === id && p.aktiv);
@@ -175,7 +193,7 @@ const views = {
   },
   orders() {
     const mine = orders.filter(o => o.buyerId === me).reverse();
-    return `<h2>Sifarişlərim</h2><div class="box">${mine.length ? mine.map(o => `<div class="row"><span><b>${esc(o.ad)}</b>${optTxt(o)}<br><small>📍 ${esc(o.bolge || '—')} · ${esc(o.kat || '')}</small></span><b class="price">${money(o.qiymet)}</b><span class="tag">${o.tarix}</span></div>`).join('') : 'Hələ sifariş yoxdur'}</div>`;
+    return `<h2>Sifarişlərim</h2><p style="color:var(--g);margin-bottom:10px">Ödəniş sayt üzərindən olmur: satıcı sizə zəng edib sifarişi dəqiqləşdirəcək və pulu onun kartına köçürməyi xahiş edəcək.</p><div class="box">${mine.length ? mine.map(o => `<div class="row"><span><b>${esc(o.ad)}</b>${optTxt(o)}<br><small>📍 ${esc(o.bolge || '—')} · ${esc(o.kat || '')}</small></span><b class="price">${money(o.qiymet)}</b><span><span class="tag">${esc(o.status || STAT[0])}</span><br><small>${o.tarix}</small></span></div>`).join('') : 'Hələ sifariş yoxdur'}</div>`;
   },
   login() {
     return `<div class="box" style="max-width:420px;margin:auto"><h2>Giriş</h2><form onsubmit="login(event)">
@@ -192,7 +210,7 @@ const views = {
   become() {
     return `<div class="box" style="max-width:420px;margin:auto"><h2>Satıcı ol</h2><p style="color:var(--g)">Təsdiq üçün email və şifrənizi daxil edin.</p>
       <form onsubmit="becomeSeller(event)"><label>Email</label><input name="email" type="email" required><label>Şifrə</label><input name="sifre" type="password" required>
-      <br><br><button class="btn">Satıcı ol</button></form></div>`;
+      <label>Kart nömrəsi (16 rəqəm)</label><input name="kart" required inputmode="numeric" maxlength="19" pattern="[0-9 ]{16,19}" placeholder="0000 0000 0000 0000"><p style="color:var(--g);font-size:12px;margin-top:6px">Alıcılar sifarişi dəqiqləşdirdikdən sonra pulu bu karta köçürəcək. Komissiya tutulmur.</p><br><button class="btn">Satıcı ol</button></form></div>`;
   },
   account() {
     const u = cur();
@@ -201,7 +219,7 @@ const views = {
   seller() {
     const u = cur(); if (!u.satici) return `<div class="box">Əvvəlcə <a href="#/become" style="color:var(--p)">satıcı olun</a>.</div>`;
     const mine = products.filter(p => p.sellerId === u.id), ords = orders.filter(o => o.sellerId === u.id);
-    const tabs = [['products', 'Məhsullarım'], ['add', editing ? 'Redaktə' : 'Yeni məhsul'], ['orders', 'Sifarişlər (' + ords.length + ')'], ['reviews', 'Rəylər (' + reviews.filter(x => x.sellerId === u.id).length + ')'], ['balance', 'Balans']];
+    const tabs = [['products', 'Məhsullarım'], ['add', editing ? 'Redaktə' : 'Yeni məhsul'], ['orders', 'Sifarişlər (' + ords.length + ')'], ['reviews', 'Rəylər (' + reviews.filter(x => x.sellerId === u.id).length + ')'], ['card', 'Kart']];
     let body = '';
     if (tabS === 'products') body = mine.length ? mine.map(p => `<div class="row"><span><b>${esc(p.ad)}</b> — ${money(p.qiymet)} ${p.aktiv ? '<span class="tag g">Satışda</span>' : '<span class="tag">Qaralama</span>'}
       <br><small>${esc(p.kat || '')} · 📍 ${esc(p.bolge || '—')} · 👁 ${p.baxis || 0} baxış · ❤ ${(p.beyeni || []).length} bəyənmə</small></span>
@@ -216,12 +234,12 @@ const views = {
       <label>Təsvir</label><textarea name="tesvir" rows="4">${esc(p.tesvir)}</textarea>
       <label>Şəkil / video (maks. ${MAXM})</label><input type="file" accept="image/*,video/*" multiple onchange="pickMedia(this)">
       <div class="previews" id="prev"></div><br><button class="btn">Yadda saxla</button></form>`; }
-    if (tabS === 'orders') body = ords.length ? ords.map(o => `<div class="row"><span><b>${esc(o.ad)}</b> — ${money(o.qiymet)}${optTxt(o)}<br><small>Alıcı: ${esc(o.alici)} · 📞 ${esc(o.tel)}<br>📍 ${esc(o.unvan)}</small></span><span class="tag">${o.tarix}</span></div>`).join('') : 'Sifariş yoxdur';
+    if (tabS === 'orders') body = (ords.length ? '<p style="color:var(--g);margin-bottom:10px">Alıcıya zəng edin, sifarişi dəqiqləşdirin və pulu kartınıza köçürməsini xahiş edin.</p>' : '') + (ords.length ? ords.slice().reverse().map(o => `<div class="row" style="align-items:flex-start"><span><b>${esc(o.ad)}</b> — ${money(o.qiymet)}${optTxt(o)}<br>👤 ${esc(o.alici)}<br>📞 <a href="tel:${esc(o.tel)}" style="color:var(--p);font-weight:700">${esc(o.tel)}</a><br>📍 ${esc(o.unvan)}<br><small>${o.tarix}</small></span>
+      <select style="width:auto" onchange="setStatus('${o.id}',this.value)">${STAT.map(x => `<option ${(o.status || STAT[0]) === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`).join('') : 'Sifariş yoxdur');
     if (tabS === 'reviews') { const rt = rating(u.id); body = `<div style="font-size:24px"><span class="st">${stars(rt.avg)}</span> <b>${rt.n ? rt.avg.toFixed(1) : '—'}</b> <small style="font-size:14px;color:var(--g)">(${rt.n} rəy)</small></div><br>${revList(reviews.filter(x => x.sellerId === u.id).reverse())}`; }
-    if (tabS === 'balance') body = `<p>Balans (8% komissiya çıxılıb):</p><div class="price" style="font-size:30px">${money(u.balans)}</div>
-      <form onsubmit="withdraw(event)"><label>Kart nömrəsi</label><input name="kart" required inputmode="numeric" pattern="[0-9 ]{16,19}" placeholder="0000 0000 0000 0000">
-      <label>Məbləğ (₼)</label><input name="mebleg" type="number" step="0.01" min="1" max="${u.balans}" required><br><br><button class="btn">Karta çıxar</button></form>`;
-    return `<h2>Satıcı paneli</h2><div class="tabs">${tabs.map(t => `<div class="tab ${tabS === t[0] ? 'a' : ''}" onclick="setTab('${t[0]}')">${t[1]}</div>`).join('')}</div><div class="box">${body}</div>`;
+    if (tabS === 'card') body = `<p style="color:var(--g);margin-bottom:10px">Alıcılar pulu birbaşa bu karta köçürəcək. Komissiya tutulmur.</p><p>Hazırkı kart: <b>${u.kart ? '•••• •••• •••• ' + u.kart.slice(-4) : 'daxil edilməyib'}</b></p>
+      <form onsubmit="saveCard(event)"><label>Kart nömrəsi (16 rəqəm)</label><input name="kart" required inputmode="numeric" maxlength="19" pattern="[0-9 ]{16,19}" placeholder="0000 0000 0000 0000"><br><br><button class="btn s">Yadda saxla</button></form>`;
+    return `<h2>Satıcı paneli</h2>${u.kart ? '' : '<div class="box" style="border-color:var(--p)">⚠ Kart nömrənizi əlavə edin (Kart bölməsi)</div>'}<div class="tabs">${tabs.map(t => `<div class="tab ${tabS === t[0] ? 'a' : ''}" onclick="setTab('${t[0]}')">${t[1]}</div>`).join('')}</div><div class="box">${body}</div>`;
   }
 };
 function mediaTag(m, cls = '', extra = '') {
@@ -271,9 +289,9 @@ function placeOrder(items) {
   items.forEach(c => {
     const p = products.find(x => x.id === c.pid); if (!p) return;
     if (p.sellerId === u.id) return toast('Öz məhsulunuzu ala bilməzsiniz');
-    const kom = +(p.qiymet * COM).toFixed(2), s = users.find(x => x.id === p.sellerId);
-    orders.push({ id: uid(), productId: p.id, ad: p.ad, kat: p.kat, bolge: p.bolge, olcu: c.olcu, renk: c.renk, qiymet: +p.qiymet, komissiya: kom, buyerId: u.id, alici: u.ad + ' ' + u.soyad, tel: u.tel, unvan: u.unvan, sellerId: p.sellerId, tarix: date });
-    if (s) { s.balans = +(s.balans + p.qiymet - kom).toFixed(2); notifySeller(s, p) }
+    orders.push({ id: uid(), productId: p.id, ad: p.ad, kat: p.kat, bolge: p.bolge, olcu: c.olcu, renk: c.renk, qiymet: +p.qiymet, status: STAT[0], buyerId: u.id, alici: u.ad + ' ' + u.soyad, tel: u.tel, unvan: u.unvan, sellerId: p.sellerId, tarix: date });
+    notify(p.sellerId, `🛍 Yeni sifarişiniz var: «${p.ad}». Alıcının ad, telefon və ünvanına "Satıcı paneli → Sifarişlər" bölməsindən baxın, ona zəng edib sifarişi dəqiqləşdirin və pulu kartınıza köçürməsini xahiş edin.`);
+    notify(u.id, `✅ «${p.ad}» sifarişiniz verildi. Sifarişin tam dəqiqləşdirilməsi üçün satıcı tezliklə sizinlə əlaqə saxlayacaq.`);
     n++;
   });
   persist(); return n;
@@ -281,11 +299,11 @@ function placeOrder(items) {
 function buy(id, o) {
   if (!need()) return;
   if (!confirm('Bu məhsulu almaq istəyirsiniz?')) return;
-  if (placeOrder([{ pid: id, ...(o || pick()) }])) { toast('Sifarişiniz qəbul edildi! 🎉'); location.hash = '#/orders' }
+  if (placeOrder([{ pid: id, ...(o || pick()) }])) { toast('✅ Sifarişiniz verildi! Sifarişin tam dəqiqləşdirilməsi üçün satıcı tezliklə sizinlə əlaqə saxlayacaq.'); location.hash = '#/orders' }
 }
-function checkout() { if (placeOrder(cart)) { cart = []; persist(); toast('Sifarişiniz qəbul edildi! 🎉'); location.hash = '#/orders' } }
+function checkout() { if (placeOrder(cart)) { cart = []; persist(); toast('✅ Sifarişiniz verildi! Sifarişin tam dəqiqləşdirilməsi üçün satıcı tezliklə sizinlə əlaqə saxlayacaq.'); location.hash = '#/orders' } }
 /* Email göndərmək üçün serverə ehtiyac var (bax: aşağıdakı qeyd). Burada yalnız simulyasiya. */
-function notifySeller(s, p) { console.log(`[EMAIL → ${s.email}] "${p.ad}" satıldı!`) }
+function notify(userId, metn) { notifs.push({ id: uid(), userId, metn, tarix: new Date().toLocaleString('az'), oxunub: false }); save('xb_notifs', notifs) }
 function setTab(t) { tabS = t; if (t !== 'add') { editing = null; tmpMedia = [] } render() }
 function pickMedia(inp) {
   const files = [...inp.files].slice(0, MAXM - tmpMedia.length);
@@ -304,17 +322,21 @@ function saveP(e) {
 function editP(id) { editing = id; tmpMedia = [...products.find(p => p.id === id).media]; tabS = 'add'; render(); prev() }
 function toggleP(id) { const p = products.find(x => x.id === id); p.aktiv = !p.aktiv; persist(); render() }
 function delP(id) { if (confirm('Silinsin?')) { products = products.filter(p => p.id !== id); cart = cart.filter(x => x !== id); persist(); render() } }
-function withdraw(e) {
-  e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), u = cur(), m = +f.mebleg;
-  if (m > u.balans) return toast('Balans kifayət deyil');
-  u.balans = +(u.balans - m).toFixed(2); persist(); toast(`${money(m)} karta çıxarış sorğusu göndərildi`); render();
+function saveCard(e) {
+  e.preventDefault(); const k = new FormData(e.target).get('kart').replace(/\s/g, '');
+  if (!/^\d{16}$/.test(k)) return toast('Kart nömrəsi 16 rəqəm olmalıdır');
+  cur().kart = k; persist(); toast('Kart yadda saxlandı 💳'); render();
+}
+function setStatus(id, v) {
+  const o = orders.find(x => x.id === id); o.status = v; persist();
+  notify(o.buyerId, `📦 «${o.ad}» sifarişinizin statusu: ${v}`); toast('Status yeniləndi');
 }
 
 /* ---------- Router ---------- */
 function render() {
   nav();
   const [, r, a] = (location.hash || '#/').split('/');
-  const guarded = ['seller', 'account', 'become', 'orders'];
+  const guarded = ['seller', 'account', 'become', 'orders', 'notifs'];
   if (guarded.includes(r) && !cur()) { location.hash = '#/login'; return }
   $('#app').innerHTML = (views[r || 'home'] || views.home)(a);
   if (r === 'seller' && tabS === 'add') { prev(); geyimBox() }

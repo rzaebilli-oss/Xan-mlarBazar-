@@ -110,8 +110,17 @@ function register(e) {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
   if (users.some(u => u.email === f.email.toLowerCase())) return toast('Bu email artıq qeydiyyatdadır');
-  const u = { id: uid(), ad: f.ad, soyad: f.soyad, tel: f.tel, unvan: f.unvan, email: f.email.toLowerCase(), sifre: f.sifre, satici: false, kart: '' };
+  const u = { id: uid(), ad: f.ad, soyad: f.soyad, tel: f.tel, tel2: f.tel2 || '', unvan: f.unvan, email: f.email.toLowerCase(), sifre: f.sifre, satici: false, kart: '' };
   users.push(u); me = u.id; persist(); toast('Xoş gəldiniz! 🌸'); location.hash = '#/';
+}
+function saveProfile(e) {
+  e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), u = cur();
+  if (f.cari !== u.sifre) return toast('Cari şifrə səhvdir');
+  const em = f.email.toLowerCase();
+  if (users.some(x => x.id !== u.id && x.email === em)) return toast('Bu email artıq istifadə olunur');
+  Object.assign(u, { ad: f.ad, soyad: f.soyad, tel: f.tel, tel2: f.tel2 || '', unvan: f.unvan, email: em });
+  if (f.yeni) u.sifre = f.yeni;
+  persist(); toast('Məlumatlar yeniləndi ✅'); render();
 }
 function login(e) {
   e.preventDefault();
@@ -203,7 +212,7 @@ const views = {
   register() {
     return `<div class="box" style="max-width:520px;margin:auto"><h2>Qeydiyyat</h2><form onsubmit="register(event)">
       <div class="two"><div><label>Ad</label><input name="ad" required></div><div><label>Soyad</label><input name="soyad" required></div></div>
-      <label>Telefon</label><input name="tel" type="tel" required placeholder="+994..."><label>Ünvan</label><input name="unvan" required>
+      <label>Telefon</label><input name="tel" type="tel" required placeholder="+994..."><label>Əlavə telefon nömrəsi (istəyə bağlı)</label><input name="tel2" type="tel" placeholder="+994..."><p style="color:var(--g);font-size:12px;margin-top:4px">Telefon nömrələri sifarişlərin dəqiqləşdirilməsi üçün istifadə olunur.</p><label>Ünvan</label><input name="unvan" required>
       <label>Email</label><input name="email" type="email" required><label>Şifrə</label><input name="sifre" type="password" minlength="4" required>
       <br><br><button class="btn">Qeydiyyatdan keç</button></form></div>`;
   },
@@ -214,7 +223,16 @@ const views = {
   },
   account() {
     const u = cur();
-    return `<h2>Hesabım</h2><div class="box"><b>${esc(u.ad)} ${esc(u.soyad)}</b><br>${esc(u.email)} · ${esc(u.tel)}<br>${esc(u.unvan)}<br><br><a class="btn s" href="#/orders">📦 Sifarişlərim</a></div>`;
+    return `<h2>Hesabım</h2><div class="box"><h3 style="color:var(--p);margin-bottom:4px">Məlumatlarım</h3>
+      <p style="color:var(--g);font-size:13px">Telefon nömrələri sifarişlərin dəqiqləşdirilməsi üçün istifadə olunur.</p>
+      <form onsubmit="saveProfile(event)">
+      <div class="two"><div><label>Ad</label><input name="ad" required value="${esc(u.ad)}"></div><div><label>Soyad</label><input name="soyad" required value="${esc(u.soyad)}"></div></div>
+      <div class="two"><div><label>Telefon</label><input name="tel" type="tel" required value="${esc(u.tel)}"></div><div><label>Əlavə telefon (istəyə bağlı)</label><input name="tel2" type="tel" value="${esc(u.tel2)}"></div></div>
+      <label>Ünvan</label><input name="unvan" required value="${esc(u.unvan)}">
+      <label>Email</label><input name="email" type="email" required value="${esc(u.email)}">
+      <label>Yeni şifrə (dəyişmək istəmirsinizsə boş buraxın)</label><input name="yeni" type="password" minlength="4">
+      <label>Cari şifrə (təsdiq üçün)</label><input name="cari" type="password" required>
+      <br><br><button class="btn">Yadda saxla</button> <a class="btn o" href="#/orders">📦 Sifarişlərim</a></form></div>`;
   },
   seller() {
     const u = cur(); if (!u.satici) return `<div class="box">Əvvəlcə <a href="#/become" style="color:var(--p)">satıcı olun</a>.</div>`;
@@ -234,7 +252,7 @@ const views = {
       <label>Təsvir</label><textarea name="tesvir" rows="4">${esc(p.tesvir)}</textarea>
       <label>Şəkil / video (maks. ${MAXM})</label><input type="file" accept="image/*,video/*" multiple onchange="pickMedia(this)">
       <div class="previews" id="prev"></div><br><button class="btn">Yadda saxla</button></form>`; }
-    if (tabS === 'orders') body = (ords.length ? '<p style="color:var(--g);margin-bottom:10px">Alıcıya zəng edin, sifarişi dəqiqləşdirin və pulu kartınıza köçürməsini xahiş edin.</p>' : '') + (ords.length ? ords.slice().reverse().map(o => `<div class="row" style="align-items:flex-start"><span><b>${esc(o.ad)}</b> — ${money(o.qiymet)}${optTxt(o)}<br>👤 ${esc(o.alici)}<br>📞 <a href="tel:${esc(o.tel)}" style="color:var(--p);font-weight:700">${esc(o.tel)}</a><br>📍 ${esc(o.unvan)}<br><small>${o.tarix}</small></span>
+    if (tabS === 'orders') body = (ords.length ? '<p style="color:var(--g);margin-bottom:10px">Alıcıya zəng edin, sifarişi dəqiqləşdirin və pulu kartınıza köçürməsini xahiş edin.</p>' : '') + (ords.length ? ords.slice().reverse().map(o => `<div class="row" style="align-items:flex-start"><span><b>${esc(o.ad)}</b> — ${money(o.qiymet)}${optTxt(o)}<br>👤 ${esc(o.alici)}<br>📞 <a href="tel:${esc(o.tel)}" style="color:var(--p);font-weight:700">${esc(o.tel)}</a>${o.tel2 ? ' · 📞 <a href="tel:' + esc(o.tel2) + '" style="color:var(--p);font-weight:700">' + esc(o.tel2) + '</a>' : ''}<br>📍 ${esc(o.unvan)}<br><small>${o.tarix}</small></span>
       <select style="width:auto" onchange="setStatus('${o.id}',this.value)">${STAT.map(x => `<option ${(o.status || STAT[0]) === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`).join('') : 'Sifariş yoxdur');
     if (tabS === 'reviews') { const rt = rating(u.id); body = `<div style="font-size:24px"><span class="st">${stars(rt.avg)}</span> <b>${rt.n ? rt.avg.toFixed(1) : '—'}</b> <small style="font-size:14px;color:var(--g)">(${rt.n} rəy)</small></div><br>${revList(reviews.filter(x => x.sellerId === u.id).reverse())}`; }
     if (tabS === 'card') body = `<p style="color:var(--g);margin-bottom:10px">Alıcılar pulu birbaşa bu karta köçürəcək. Komissiya tutulmur.</p><p>Hazırkı kart: <b>${u.kart ? '•••• •••• •••• ' + u.kart.slice(-4) : 'daxil edilməyib'}</b></p>
@@ -289,7 +307,7 @@ function placeOrder(items) {
   items.forEach(c => {
     const p = products.find(x => x.id === c.pid); if (!p) return;
     if (p.sellerId === u.id) return toast('Öz məhsulunuzu ala bilməzsiniz');
-    orders.push({ id: uid(), productId: p.id, ad: p.ad, kat: p.kat, bolge: p.bolge, olcu: c.olcu, renk: c.renk, qiymet: +p.qiymet, status: STAT[0], buyerId: u.id, alici: u.ad + ' ' + u.soyad, tel: u.tel, unvan: u.unvan, sellerId: p.sellerId, tarix: date });
+    orders.push({ id: uid(), productId: p.id, ad: p.ad, kat: p.kat, bolge: p.bolge, olcu: c.olcu, renk: c.renk, qiymet: +p.qiymet, status: STAT[0], buyerId: u.id, alici: u.ad + ' ' + u.soyad, tel: u.tel, tel2: u.tel2 || '', unvan: u.unvan, sellerId: p.sellerId, tarix: date });
     notify(p.sellerId, `🛍 Yeni sifarişiniz var: «${p.ad}». Alıcının ad, telefon və ünvanına "Satıcı paneli → Sifarişlər" bölməsindən baxın, ona zəng edib sifarişi dəqiqləşdirin və pulu kartınıza köçürməsini xahiş edin.`);
     notify(u.id, `✅ «${p.ad}» sifarişiniz verildi. Sifarişin tam dəqiqləşdirilməsi üçün satıcı tezliklə sizinlə əlaqə saxlayacaq.`);
     n++;
